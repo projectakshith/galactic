@@ -1,0 +1,49 @@
+"""Classify an uploaded RGB image with the saved GalaxyCNN."""
+
+from io import BytesIO
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from .data import resize
+from .model import GalaxyCNN, rotation_average
+
+IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
+MAX_IMAGE_PIXELS = 16_000_000
+
+
+class InvalidImage(ValueError):
+    pass
+
+
+class GalaxyClassifier:
+    def __init__(self, checkpoint_path: Path):
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+        self.model = GalaxyCNN().eval()
+        self.model.load_state_dict(checkpoint["weights"])
+        self.image_size = checkpoint["size"]
+        self.classes = checkpoint["classes"]
+        self.threshold = checkpoint["threshold"]
+
+    @torch.inference_mode()
+    def predict(self, content: bytes) -> dict:
+        try:
+            with Image.open(BytesIO(content), formats=IMAGE_FORMATS) as image:
+                if image.width * image.height > MAX_IMAGE_PIXELS:
+                    raise InvalidImage("Use an image with at most 16 megapixels.")
+                if getattr(image, "n_frames", 1) != 1:
+                    raise InvalidImage("Use a single-frame image.")
+                rgb = ImageOps.exif_transpose(image).convert("RGB")
+                square = ImageOps.fit(rgb, (min(rgb.size),) * 2)
+                pixels = resize([np.asarray(square)], self.image_size)
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+            raise InvalidImage("Choose a valid JPG, PNG, or WebP image.") from error
+
+        batch = torch.from_numpy(pixels).float().div_(255)
+        score = rotation_average(self.model, batch)[0]
+        return {
+            "label": self.classes[int(score.item() >= self.threshold)],
+            "mergerScore": score.sigmoid().item(),
+        }
