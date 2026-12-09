@@ -38,25 +38,32 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
         original_labels = catalog["ans"][:]
         coordinates = np.column_stack((catalog["dec"][:], catalog["ra"][:]))
         max_scale = float(catalog["pxscale"][:].max())
-        original_width = catalog["images"].shape[1]
-        for image_id in np.flatnonzero(np.isin(original_labels, [1, 2])):
-            image = catalog["images"][image_id]
-            label = int(original_labels[image_id] == 1)
-            digest = hashlib.sha256(image).digest()
-            if digest in seen:
-                if seen[digest] != label:
-                    raise ValueError(f"Duplicate image with conflicting labels: {image_id}")
+        cutouts = catalog["images"]
+        original_width = cutouts.shape[1]
+        block_size = cutouts.chunks[0]
+        for start in range(0, len(cutouts), block_size):
+            end = min(start + block_size, len(cutouts))
+            indices = np.flatnonzero(np.isin(original_labels[start:end], [1, 2]))
+            if not len(indices):
                 continue
-            seen[digest] = label
-            images.append(image)
-            labels.append(label)
-            image_ids.append(image_id)
-            # Resize in chunks to keep memory bounded on Colab and local machines.
-            if len(images) % 128 == 0:
-                images[-128:] = resize(images[-128:], size)
-    remainder = len(images) % 128
-    if remainder:
-        images[-remainder:] = resize(images[-remainder:], size)
+            # Each compressed chunk holds many galaxies. Read it once for all selected rows.
+            block = cutouts[start:end]
+            selected = []
+            for index in indices:
+                image_id = start + index
+                image = block[index]
+                label = int(original_labels[image_id] == 1)
+                digest = hashlib.sha256(image).digest()
+                if digest in seen:
+                    if seen[digest] != label:
+                        raise ValueError(f"Duplicate image with conflicting labels: {image_id}")
+                    continue
+                seen[digest] = label
+                selected.append(image)
+                labels.append(label)
+                image_ids.append(image_id)
+            if selected:
+                images.extend(resize(selected, size))
 
     targets = np.array(labels)
     # Group overlap candidates using the diagonal of the widest square cutout.
