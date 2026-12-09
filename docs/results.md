@@ -1,4 +1,4 @@
-# Galaxy Collision Lab results
+# Galactic results
 
 The 434,073-parameter CNN was trained from random initialization for 35 epochs on an Apple M5 GPU. Validation average precision selected epoch 35 (99.58%). The prediction threshold was selected on validation data before the test was scored.
 

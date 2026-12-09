@@ -1,4 +1,4 @@
-# Galaxy Collision Lab
+# Galactic
 
 A binary image classifier for merging and round smooth galaxies. A compact PyTorch CNN learns from Galaxy10 DECaLS telescope images with random initial weights.
 
