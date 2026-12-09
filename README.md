@@ -2,6 +2,8 @@
 
 A binary image classifier for merging and round smooth galaxies. A compact PyTorch CNN learns from Galaxy10 DECaLS telescope images with random initial weights.
 
+The trained model scored **97.78% accuracy** on 675 held-out images. See the [evaluation report](docs/results.md) and [checkpoint](models/galaxy-cnn.pt). The reported run used Apple MPS. The Colab notebook reproduces the experiment on CUDA.
+
 ## Train in Google Colab
 
 Open [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb) in Colab and select a GPU runtime. From the repository root, create the code bundle for the notebook's upload cell:
