@@ -4,6 +4,10 @@ A binary image classifier for merging and round smooth galaxies. A compact PyTor
 
 The trained model scored **97.78% accuracy** on 675 held-out images. See the [evaluation report](docs/results.md) and [checkpoint](models/galaxy-cnn.pt). The reported run used Apple MPS. The Colab notebook reproduces the experiment on CUDA.
 
+## Try the web app
+
+The Next.js app can classify an example or your own telescope image using the included checkpoint. Follow the [local setup](frontend/README.md).
+
 ## Train in Google Colab
 
 Open [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb) in Colab and select a GPU runtime. From the repository root, create the code bundle for the notebook's upload cell:
