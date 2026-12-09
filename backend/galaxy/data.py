@@ -8,7 +8,8 @@ from urllib.request import urlretrieve
 import h5py
 import numpy as np
 import torch
-from sklearn.model_selection import train_test_split
+from sklearn.cluster import DBSCAN
+from sklearn.model_selection import StratifiedGroupKFold
 from torch.nn import functional as F
 
 SOURCE_URL = "https://zenodo.org/records/10845026/files/Galaxy10_DECals.h5"
@@ -35,6 +36,9 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
     seen = {}
     with h5py.File(source, "r") as catalog:
         original_labels = catalog["ans"][:]
+        coordinates = np.column_stack((catalog["dec"][:], catalog["ra"][:]))
+        max_scale = float(catalog["pxscale"][:].max())
+        original_width = catalog["images"].shape[1]
         for image_id in np.flatnonzero(np.isin(original_labels, [1, 2])):
             image = catalog["images"][image_id]
             label = int(original_labels[image_id] == 1)
@@ -55,18 +59,22 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
         images[-remainder:] = resize(images[-remainder:], size)
 
     targets = np.array(labels)
-    train, holdout = train_test_split(
-        np.arange(len(targets)), test_size=0.30, stratify=targets, random_state=SPLIT_SEED
+    # Group overlap candidates using the diagonal of the widest square cutout.
+    overlap_radius = np.deg2rad(np.sqrt(2) * original_width * max_scale / 3600)
+    groups = DBSCAN(eps=overlap_radius, min_samples=1, metric="haversine").fit_predict(
+        np.deg2rad(coordinates[image_ids])
     )
-    validation, test = train_test_split(
-        holdout, test_size=0.50, stratify=targets[holdout], random_state=SPLIT_SEED
-    )
+    splitter = StratifiedGroupKFold(n_splits=20, shuffle=True, random_state=SPLIT_SEED)
+    folds = [fold for _, fold in splitter.split(targets, targets, groups)]
+    train = np.concatenate(folds[6:])
+    validation = np.concatenate(folds[3:6])
+    test = np.concatenate(folds[:3])
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(".tmp")
     with temporary.open("wb") as file:
         np.savez(
             file, images=np.stack(images), labels=targets, ids=image_ids, train=train,
-            validation=validation, test=test, source_sha256=fingerprint, size=size,
+            validation=validation, test=test, groups=groups, source_sha256=fingerprint, size=size,
         )
     temporary.replace(output)
     for name, indices in (("train", train), ("validation", validation), ("test", test)):
