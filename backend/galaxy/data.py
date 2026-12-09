@@ -34,8 +34,10 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
 
     images, labels, image_ids = [], [], []
     seen = {}
+    conflicting = set()
     with h5py.File(source, "r") as catalog:
         original_labels = catalog["ans"][:]
+        candidate_count = int(np.isin(original_labels, [1, 2]).sum())
         coordinates = np.column_stack((catalog["dec"][:], catalog["ra"][:]))
         max_scale = float(catalog["pxscale"][:].max())
         cutouts = catalog["images"]
@@ -55,17 +57,22 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
                 label = int(original_labels[image_id] == 1)
                 digest = hashlib.sha256(image).digest()
                 if digest in seen:
-                    if seen[digest] != label:
-                        raise ValueError(f"Duplicate image with conflicting labels: {image_id}")
+                    first_position, first_label = seen[digest]
+                    if first_label != label:
+                        conflicting.add(first_position)
                     continue
-                seen[digest] = label
+                seen[digest] = (len(labels), label)
                 selected.append(image)
                 labels.append(label)
                 image_ids.append(image_id)
             if selected:
                 images.extend(resize(selected, size))
 
-    targets = np.array(labels)
+    keep = np.ones(len(labels), dtype=bool)
+    keep[list(conflicting)] = False
+    targets = np.array(labels)[keep]
+    image_ids = np.array(image_ids)[keep]
+    pixels = np.stack(images)[keep]
     # Group overlap candidates using the diagonal of the widest square cutout.
     overlap_radius = np.deg2rad(np.sqrt(2) * original_width * max_scale / 3600)
     groups = DBSCAN(eps=overlap_radius, min_samples=1, metric="haversine").fit_predict(
@@ -80,10 +87,13 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
     temporary = output.with_suffix(".tmp")
     with temporary.open("wb") as file:
         np.savez(
-            file, images=np.stack(images), labels=targets, ids=image_ids, train=train,
+            file, images=pixels, labels=targets, ids=image_ids, train=train,
             validation=validation, test=test, groups=groups, source_sha256=fingerprint, size=size,
+            candidate_count=candidate_count, conflicting_groups=len(conflicting),
         )
     temporary.replace(output)
+    print(f"Excluded {candidate_count - len(targets)} rows from duplicate cutouts "
+          f"({len(conflicting)} groups with conflicting labels)", flush=True)
     for name, indices in (("train", train), ("validation", validation), ("test", test)):
         print(f"{name}: {dict(zip(CLASSES, np.bincount(targets[indices]).tolist()))}", flush=True)
 
