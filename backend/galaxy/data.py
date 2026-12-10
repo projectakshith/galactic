@@ -15,10 +15,15 @@ from torch.nn import functional as F
 SOURCE_URL = "https://zenodo.org/records/10845026/files/Galaxy10_DECals.h5"
 SOURCE_SHA256 = "19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571"
 CLASSES = ("Round smooth", "Merging")
+MORPHOLOGY_CLASSES = (
+    "Disturbed", "Merging", "Round smooth", "In-between smooth", "Cigar-shaped smooth",
+    "Barred spiral", "Unbarred tight spiral", "Unbarred loose spiral",
+    "Edge-on without bulge", "Edge-on with bulge",
+)
 SPLIT_SEED = 2026
 
 
-def prepare(source: Path, output: Path, size: int = 96) -> None:
+def prepare(source: Path, output: Path, size: int = 96, morphology: bool = False) -> None:
     if not source.exists():
         source.parent.mkdir(parents=True, exist_ok=True)
         partial = source.with_suffix(".download")
@@ -37,7 +42,10 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
     conflicting = set()
     with h5py.File(source, "r") as catalog:
         original_labels = catalog["ans"][:]
-        candidate_count = int(np.isin(original_labels, [1, 2]).sum())
+        selected_labels = np.ones(len(original_labels), dtype=bool) if morphology else (
+            np.isin(original_labels, [1, 2])
+        )
+        candidate_count = int(selected_labels.sum())
         coordinates = np.column_stack((catalog["dec"][:], catalog["ra"][:]))
         max_scale = float(catalog["pxscale"][:].max())
         cutouts = catalog["images"]
@@ -45,7 +53,7 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
         block_size = cutouts.chunks[0]
         for start in range(0, len(cutouts), block_size):
             end = min(start + block_size, len(cutouts))
-            indices = np.flatnonzero(np.isin(original_labels[start:end], [1, 2]))
+            indices = np.flatnonzero(selected_labels[start:end])
             if not len(indices):
                 continue
             # Each compressed chunk holds many galaxies. Read it once for all selected rows.
@@ -54,7 +62,8 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
             for index in indices:
                 image_id = start + index
                 image = block[index]
-                label = int(original_labels[image_id] == 1)
+                original_label = int(original_labels[image_id])
+                label = original_label if morphology else int(original_label == 1)
                 digest = hashlib.sha256(image).digest()
                 if digest in seen:
                     first_position, first_label = seen[digest]
@@ -83,19 +92,21 @@ def prepare(source: Path, output: Path, size: int = 96) -> None:
     train = np.concatenate(folds[6:])
     validation = np.concatenate(folds[3:6])
     test = np.concatenate(folds[:3])
+    classes = MORPHOLOGY_CLASSES if morphology else CLASSES
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(".tmp")
     with temporary.open("wb") as file:
         np.savez(
             file, images=pixels, labels=targets, ids=image_ids, train=train,
             validation=validation, test=test, groups=groups, source_sha256=fingerprint, size=size,
-            candidate_count=candidate_count, conflicting_groups=len(conflicting),
+            candidate_count=candidate_count, conflicting_groups=len(conflicting), classes=classes,
         )
     temporary.replace(output)
     print(f"Excluded {candidate_count - len(targets)} rows from duplicate cutouts "
           f"({len(conflicting)} groups with conflicting labels)", flush=True)
     for name, indices in (("train", train), ("validation", validation), ("test", test)):
-        print(f"{name}: {dict(zip(CLASSES, np.bincount(targets[indices]).tolist()))}", flush=True)
+        counts = np.bincount(targets[indices], minlength=len(classes))
+        print(f"{name}: {dict(zip(classes, counts.tolist()))}", flush=True)
 
 
 def resize(images: list[np.ndarray], size: int) -> np.ndarray:
@@ -108,8 +119,10 @@ def resize(images: list[np.ndarray], size: int) -> np.ndarray:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path("data/Galaxy10_DECals.h5"))
-    parser.add_argument("--output", type=Path, default=Path("data/galaxies.npz"))
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--size", type=int, default=96)
+    parser.add_argument("--morphology", action="store_true", help="Use all ten galaxy types.")
     args = parser.parse_args()
     torch.set_num_threads(4)
-    prepare(args.source, args.output, args.size)
+    default_output = "data/morphology.npz" if args.morphology else "data/galaxies.npz"
+    prepare(args.source, args.output or Path(default_output), args.size, args.morphology)
