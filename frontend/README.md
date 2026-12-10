@@ -1,6 +1,6 @@
 # Galactic frontend
 
-Run the app with Node.js 22 and Python 3.11 or 3.12. The repository includes the trained checkpoint, so the classifier can run without downloading the training dataset.
+Run the app with Node.js 22 and Python 3.11 or 3.12. The repository includes both trained checkpoints, so the app can run without downloading the training dataset.
 
 From the repository root, start the Python service:
 
@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Pick an example or upload a JPG, PNG, or WebP, then click **Classify galaxy**. The model classifies the center square of the image. The merger score is the raw model output.
+Open [localhost:3000](http://localhost:3000). Choose **Merger check** or **Galaxy type**, pick an example or upload a JPG, PNG, or WebP, then click **Classify galaxy**. Each model classifies the center square of the image. Galaxy type displays its three highest-scoring labels. The scores come directly from the models.
 
 The Next.js route forwards image bytes to the Python service. Set `GALACTIC_API_URL` in `frontend/.env.local` to use a different backend address.
 

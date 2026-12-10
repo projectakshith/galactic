@@ -1,0 +1,228 @@
+{
+  "class_order": [
+    "Disturbed",
+    "Merging",
+    "Round smooth",
+    "In-between smooth",
+    "Cigar-shaped smooth",
+    "Barred spiral",
+    "Unbarred tight spiral",
+    "Unbarred loose spiral",
+    "Edge-on without bulge",
+    "Edge-on with bulge"
+  ],
+  "epoch": 38,
+  "seed": 2026,
+  "validation_macro_f1": 0.8359172319338029,
+  "split_sizes": {
+    "train": 12329,
+    "validation": 2643,
+    "test": 2643
+  },
+  "accuracy": 0.8630344305713205,
+  "accuracy_95_percent_wilson_interval": [
+    0.8493987249567744,
+    0.8756163269450847
+  ],
+  "top_3_accuracy": 0.978433598183882,
+  "macro_f1": 0.8384543341968644,
+  "balanced_accuracy": 0.8502188409202527,
+  "majority_class_accuracy": 0.14982973893303064,
+  "classification_report": {
+    "Disturbed": {
+      "precision": 0.7227722772277227,
+      "recall": 0.46496815286624205,
+      "f1-score": 0.5658914728682171,
+      "support": 157.0
+    },
+    "Merging": {
+      "precision": 0.9068100358422939,
+      "recall": 0.9166666666666666,
+      "f1-score": 0.9117117117117117,
+      "support": 276.0
+    },
+    "Round smooth": {
+      "precision": 0.9238329238329238,
+      "recall": 0.9494949494949495,
+      "f1-score": 0.9364881693648817,
+      "support": 396.0
+    },
+    "In-between smooth": {
+      "precision": 0.9283387622149837,
+      "recall": 0.9405940594059405,
+      "f1-score": 0.9344262295081968,
+      "support": 303.0
+    },
+    "Cigar-shaped smooth": {
+      "precision": 0.6103896103896104,
+      "recall": 0.9215686274509803,
+      "f1-score": 0.734375,
+      "support": 51.0
+    },
+    "Barred spiral": {
+      "precision": 0.9010238907849829,
+      "recall": 0.868421052631579,
+      "f1-score": 0.8844221105527639,
+      "support": 304.0
+    },
+    "Unbarred tight spiral": {
+      "precision": 0.8294573643410853,
+      "recall": 0.7838827838827839,
+      "f1-score": 0.8060263653483992,
+      "support": 273.0
+    },
+    "Unbarred loose spiral": {
+      "precision": 0.7398568019093079,
+      "recall": 0.7948717948717948,
+      "f1-score": 0.7663782447466008,
+      "support": 390.0
+    },
+    "Edge-on without bulge": {
+      "precision": 0.9124423963133641,
+      "recall": 0.9295774647887324,
+      "f1-score": 0.9209302325581395,
+      "support": 213.0
+    },
+    "Edge-on with bulge": {
+      "precision": 0.9157894736842105,
+      "recall": 0.9321428571428572,
+      "f1-score": 0.9238938053097345,
+      "support": 280.0
+    },
+    "accuracy": 0.8630344305713205,
+    "macro avg": {
+      "precision": 0.8390713536540486,
+      "recall": 0.8502188409202527,
+      "f1-score": 0.8384543341968644,
+      "support": 2643.0
+    },
+    "weighted avg": {
+      "precision": 0.8632908548584111,
+      "recall": 0.8630344305713205,
+      "f1-score": 0.8605964514200364,
+      "support": 2643.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      73,
+      1,
+      13,
+      12,
+      5,
+      8,
+      2,
+      35,
+      5,
+      3
+    ],
+    [
+      3,
+      253,
+      4,
+      1,
+      1,
+      1,
+      0,
+      6,
+      2,
+      5
+    ],
+    [
+      2,
+      1,
+      376,
+      0,
+      0,
+      3,
+      11,
+      3,
+      0,
+      0
+    ],
+    [
+      5,
+      5,
+      0,
+      285,
+      6,
+      0,
+      1,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      47,
+      0,
+      0,
+      0,
+      1,
+      2
+    ],
+    [
+      1,
+      2,
+      2,
+      2,
+      1,
+      264,
+      4,
+      22,
+      3,
+      3
+    ],
+    [
+      1,
+      2,
+      7,
+      3,
+      4,
+      1,
+      214,
+      39,
+      1,
+      1
+    ],
+    [
+      13,
+      11,
+      3,
+      3,
+      3,
+      13,
+      26,
+      310,
+      3,
+      5
+    ],
+    [
+      1,
+      2,
+      0,
+      0,
+      5,
+      0,
+      0,
+      2,
+      198,
+      5
+    ],
+    [
+      2,
+      2,
+      2,
+      0,
+      5,
+      3,
+      0,
+      1,
+      4,
+      261
+    ]
+  ]
+}

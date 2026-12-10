@@ -3,6 +3,10 @@ import { MAX_IMAGE_BYTES } from "../../../lib/classifier";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  const task = new URL(request.url).searchParams.get("task") ?? "merger";
+  if (task !== "merger" && task !== "morphology") {
+    return Response.json({ error: "Choose a supported classifier." }, { status: 400 });
+  }
   if (!request.body) return Response.json({ error: "Choose an image first." }, { status: 400 });
 
   const reader = request.body.getReader();
@@ -22,7 +26,9 @@ export async function POST(request: Request) {
     }
 
     const backend = process.env.GALACTIC_API_URL ?? "http://127.0.0.1:8000";
-    const prediction = await fetch(new URL("/predict", backend), {
+    const target = new URL("/predict", backend);
+    target.searchParams.set("task", task);
+    const prediction = await fetch(target, {
       method: "POST",
       body: new Uint8Array(Buffer.concat(chunks, size)),
       signal: AbortSignal.timeout(20_000),

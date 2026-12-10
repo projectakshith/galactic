@@ -2,21 +2,26 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 import torch
 from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from .galaxy.inference import GalaxyClassifier, InvalidImage
+from .morphology.inference import MorphologyClassifier
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
-CHECKPOINT = Path(__file__).resolve().parents[1] / "models" / "galaxy-cnn.pt"
+MODELS = Path(__file__).resolve().parents[1] / "models"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     torch.set_num_threads(2)
-    app.state.classifier = GalaxyClassifier(CHECKPOINT)
+    app.state.classifiers = {
+        "merger": GalaxyClassifier(MODELS / "galaxy-cnn.pt"),
+        "morphology": MorphologyClassifier(MODELS / "galaxy-morphology.pt"),
+    }
     yield
 
 
@@ -24,13 +29,14 @@ app = FastAPI(title="Galactic", lifespan=lifespan)
 
 
 @app.post("/predict")
-async def predict(request: Request):
+async def predict(request: Request, task: Literal["merger", "morphology"] = "merger"):
     content = bytearray()
     async for chunk in request.stream():
         if len(content) + len(chunk) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "Choose an image under 8 MB.")
         content.extend(chunk)
     try:
-        return await run_in_threadpool(request.app.state.classifier.predict, bytes(content))
+        classifier = request.app.state.classifiers[task]
+        return await run_in_threadpool(classifier.predict, bytes(content))
     except InvalidImage as error:
         raise HTTPException(422, str(error)) from error

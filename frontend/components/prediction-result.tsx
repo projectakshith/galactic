@@ -10,9 +10,11 @@ export function PredictionResult({ prediction }: { prediction: Prediction | null
   return (
     <div className="result" role="status" aria-atomic="true">
       <h2>Prediction</h2>
-      {prediction ? (
+      {prediction && <p className="prediction-label">{prediction.label}</p>}
+      {!prediction ? (
+        <p className="muted">Run the classifier to see the result.</p>
+      ) : "mergerScore" in prediction ? (
         <>
-          <p className="prediction-label">{prediction.label}</p>
           <div className="score">
             <label htmlFor="merger-score">Merger score</label>
             <span>{formatScore(prediction.mergerScore)}</span>
@@ -20,7 +22,16 @@ export function PredictionResult({ prediction }: { prediction: Prediction | null
           <meter id="merger-score" min={0} max={1} value={prediction.mergerScore} />
         </>
       ) : (
-        <p className="muted">Run the classifier to see the result.</p>
+        <>
+          <p className="hint score-caption">Top model scores</p>
+          <ol className="matches" aria-label="Top three model scores">
+            {prediction.matches.map(({ label, score }) => (
+              <li className="score" key={label}>
+                {label} <span>{formatScore(score)}</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
     </div>
   );

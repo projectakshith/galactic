@@ -18,6 +18,21 @@ class InvalidImage(ValueError):
     pass
 
 
+def image_batch(content: bytes, image_size: int) -> torch.Tensor:
+    try:
+        with Image.open(BytesIO(content), formats=IMAGE_FORMATS) as image:
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise InvalidImage("Use an image with at most 16 megapixels.")
+            if getattr(image, "n_frames", 1) != 1:
+                raise InvalidImage("Use a single-frame image.")
+            rgb = ImageOps.exif_transpose(image).convert("RGB")
+            square = ImageOps.fit(rgb, (min(rgb.size),) * 2)
+            pixels = resize([np.asarray(square)], image_size)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise InvalidImage("Choose a valid JPG, PNG, or WebP image.") from error
+    return torch.from_numpy(pixels).float().div_(255)
+
+
 class GalaxyClassifier:
     def __init__(self, checkpoint_path: Path):
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
@@ -29,19 +44,7 @@ class GalaxyClassifier:
 
     @torch.inference_mode()
     def predict(self, content: bytes) -> dict:
-        try:
-            with Image.open(BytesIO(content), formats=IMAGE_FORMATS) as image:
-                if image.width * image.height > MAX_IMAGE_PIXELS:
-                    raise InvalidImage("Use an image with at most 16 megapixels.")
-                if getattr(image, "n_frames", 1) != 1:
-                    raise InvalidImage("Use a single-frame image.")
-                rgb = ImageOps.exif_transpose(image).convert("RGB")
-                square = ImageOps.fit(rgb, (min(rgb.size),) * 2)
-                pixels = resize([np.asarray(square)], self.image_size)
-        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
-            raise InvalidImage("Choose a valid JPG, PNG, or WebP image.") from error
-
-        batch = torch.from_numpy(pixels).float().div_(255)
+        batch = image_batch(content, self.image_size)
         score = rotation_average(self.model, batch)[0]
         return {
             "label": self.classes[int(score.item() >= self.threshold)],

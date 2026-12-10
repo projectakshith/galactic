@@ -9,7 +9,7 @@ export default function Home() {
       </header>
       <main>
         <h1>Galaxy classifier</h1>
-        <p className="intro">Upload a telescope image or try an example to see if it shows a galaxy merger.</p>
+        <p className="intro">Identify a galaxy’s shape or check for a merger. Upload a telescope image or try an example.</p>
         <GalaxyClassifier />
       </main>
     </div>

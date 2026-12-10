@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Galactic | Galaxy classifier",
-  description: "Classify telescope images as merging or round smooth galaxies.",
+  description: "Identify galaxy types and mergers in telescope images.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

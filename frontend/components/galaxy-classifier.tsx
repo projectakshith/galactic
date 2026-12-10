@@ -2,15 +2,20 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { classify, IMAGE_TYPES, MAX_IMAGE_BYTES, type Prediction } from "../lib/classifier";
-import { examples } from "../lib/examples";
+import { classify, IMAGE_TYPES, MAX_IMAGE_BYTES, type Prediction, type Task } from "../lib/classifier";
+import { examples, type Example } from "../lib/examples";
 import { PredictionResult } from "./prediction-result";
 
-type Selection = { name: string; image: string; file?: File };
+type Selection = Pick<Example, "name" | "image"> & { credit?: Example["credit"]; file?: File };
+const tasks = [
+  { value: "merger", label: "Merger check" },
+  { value: "morphology", label: "Galaxy type" },
+] as const;
 
 export function GalaxyClassifier() {
   const input = useRef<HTMLInputElement>(null);
-  const [selected, setSelected] = useState<Selection>(examples[0]);
+  const [selected, setSelected] = useState<Selection>(examples.merger[0]);
+  const [task, setTask] = useState<Task>("merger");
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +38,12 @@ export function GalaxyClassifier() {
     select({ name: file.name, image: URL.createObjectURL(file), file });
   }
 
+  function changeTask(next: Task) {
+    if (next === task) return;
+    setTask(next);
+    select(selected.file ? selected : examples[next][0]);
+  }
+
   async function predict() {
     setBusy(true);
     setError("");
@@ -44,7 +55,7 @@ export function GalaxyClassifier() {
         if (!response.ok) throw new Error("Could not load the example.");
         image = await response.blob();
       }
-      setPrediction(await classify(image));
+      setPrediction(await classify(image, task));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not classify this image.");
     } finally {
@@ -61,14 +72,23 @@ export function GalaxyClassifier() {
         </div>
         <figcaption>
           <span title={selected.name}>{selected.name}</span>
-          {!selected.file && (
-            <a href="https://www.legacysurvey.org/acknowledgment/">DESI Legacy Surveys</a>
+          {selected.credit && (
+            <a href={selected.credit.url}>{selected.credit.name}</a>
           )}
         </figcaption>
       </figure>
 
       <div className="controls">
         <div className="input-controls">
+          <h2>Classifier</h2>
+          <div className="examples classifiers" role="group" aria-label="Classifier">
+            {tasks.map(({ value, label }) => (
+              <button type="button" key={value} disabled={busy} aria-pressed={task === value}
+                onClick={() => changeTask(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
           <h2>Image</h2>
           <input type="file" ref={input} accept={IMAGE_TYPES.join(",")} hidden
             aria-label="Choose galaxy image" disabled={busy} onChange={(event) => {
@@ -80,9 +100,10 @@ export function GalaxyClassifier() {
             Upload image
           </button>
           <p className="hint">JPG, PNG or WebP · Up to 8 MB</p>
+          {task === "morphology" && <p className="hint">Best with centered Galaxy10-style telescope cutouts.</p>}
           <h3>Examples</h3>
           <div className="examples">
-            {examples.map((example) => (
+            {examples[task].map((example) => (
               <button type="button" key={example.name} disabled={busy}
                 aria-pressed={selected.image === example.image} onClick={() => select(example)}>
                 {example.name}
