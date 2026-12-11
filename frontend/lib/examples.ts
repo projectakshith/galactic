@@ -9,7 +9,7 @@ export type Example = {
 const legacy = { name: "DESI Legacy Surveys", url: "https://www.legacysurvey.org/acknowledgment/" };
 const galaxy10 = { name: "Galaxy10 DECaLS", url: "https://zenodo.org/records/10845026" };
 
-export const examples: Record<Task, Example[]> = {
+export const examples: Partial<Record<Task, Example[]>> & { morphology: Example[] } = {
   merger: [
     { name: "NGC 2623", image: "/examples/ngc2623.jpg", credit: legacy },
     { name: "NGC 1132", image: "/examples/ngc1132.jpg", credit: legacy },

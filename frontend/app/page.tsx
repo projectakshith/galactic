@@ -4,12 +4,17 @@ export default function Home() {
   return (
     <div className="page">
       <header className="site-header">
-        <span className="orbit" aria-hidden="true" />
-        <span>Galactic</span>
+        <div className="brand">
+          <span className="orbit" aria-hidden="true" />
+          <span>Galactic</span>
+        </div>
+        <span className="header-meta">10-CLASS MORPHOLOGY CNN</span>
       </header>
       <main>
-        <h1>Galaxy classifier</h1>
-        <p className="intro">Identify a galaxy’s morphological type. Upload a telescope image or try an example.</p>
+        <div className="hero">
+          <h1>Galaxy classifier</h1>
+          <p className="intro">Classify centered telescope cutouts or scan wide-field images to inspect individual galaxies.</p>
+        </div>
         <GalaxyClassifier />
       </main>
     </div>

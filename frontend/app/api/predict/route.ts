@@ -4,7 +4,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   const task = new URL(request.url).searchParams.get("task") ?? "merger";
-  if (task !== "merger" && task !== "morphology") {
+  if (task !== "merger" && task !== "morphology" && task !== "field") {
     return Response.json({ error: "Choose a supported classifier." }, { status: 400 });
   }
   if (!request.body) return Response.json({ error: "Choose an image first." }, { status: 400 });

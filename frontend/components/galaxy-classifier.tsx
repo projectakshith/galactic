@@ -2,17 +2,24 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { classify, IMAGE_TYPES, MAX_IMAGE_BYTES, type Prediction, type Task } from "../lib/classifier";
+import { classify, GALAXY_DESCRIPTIONS, IMAGE_TYPES, MAX_IMAGE_BYTES, type Prediction, type Task } from "../lib/classifier";
 import { examples, type Example } from "../lib/examples";
+import { CropPreview } from "./crop-preview";
 import { PredictionResult } from "./prediction-result";
 
 type Selection = Pick<Example, "name" | "image"> & { credit?: Example["credit"]; file?: File };
-const task: Task = "morphology";
+const tasks = [
+  { value: "morphology", label: "Single galaxy" },
+  { value: "field", label: "Field scan" },
+] as const;
 
 export function GalaxyClassifier() {
   const input = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<Selection>(examples.morphology[0]);
+  const [task, setTask] = useState<Task>("morphology");
   const [prediction, setPrediction] = useState<Prediction | null>(null);
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -43,6 +50,15 @@ export function GalaxyClassifier() {
   function select(selection: Selection) {
     setSelected(selection);
     setPrediction(null);
+    setActiveId(null);
+    setError("");
+  }
+
+  function changeTask(next: Task) {
+    if (next === task) return;
+    setTask(next);
+    setPrediction(null);
+    setActiveId(null);
     setError("");
   }
 
@@ -73,12 +89,68 @@ export function GalaxyClassifier() {
     }
   }
 
+  const fieldResult = prediction && "detections" in prediction ? prediction : null;
+  const previewStyle = fieldResult
+    ? { aspectRatio: `${fieldResult.width} / ${fieldResult.height}` }
+    : undefined;
+
   return (
     <section className="workspace" aria-label="Galaxy classifier">
-      <figure className="observation">
-        <div className="preview">
-          <Image src={selected.image} alt={selected.file ? "Uploaded galaxy" : selected.name}
-            fill unoptimized priority />
+      <figure
+        className={`observation${dragging ? " dragging" : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!busy) setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (busy) return;
+          const file = e.dataTransfer.files?.[0];
+          if (file) selectFile(file);
+        }}
+      >
+        <div className="preview" style={previewStyle}>
+          <div className="preview-clip">
+            <Image src={selected.image} alt={selected.file ? "Uploaded galaxy" : selected.name}
+              fill unoptimized priority />
+          </div>
+          {fieldResult?.detections.map((d) => {
+            const [x1, y1, x2, y2] = d.box;
+            const style = {
+              left: `${(x1 / fieldResult.width) * 100}%`,
+              top: `${(y1 / fieldResult.height) * 100}%`,
+              width: `${((x2 - x1) / fieldResult.width) * 100}%`,
+              height: `${((y2 - y1) / fieldResult.height) * 100}%`,
+            };
+            const isActive = activeId === d.id;
+            return (
+              <div
+                key={d.id}
+                className={`bbox${isActive ? " active" : activeId !== null ? " dimmed" : ""}`}
+                style={style}
+                onMouseEnter={() => setActiveId(d.id)}
+                onMouseLeave={() => setActiveId(null)}
+              >
+                {!isActive && <span className="bbox-tag">#{d.id}</span>}
+                {isActive && (
+                  <div className="bbox-expanded">
+                    <CropPreview imageSrc={selected.image} detection={d} size={240} />
+                    <div className="bbox-expanded-info">
+                      <div className="bbox-expanded-head">
+                        <span>{d.label}</span>
+                        <span className="bbox-expanded-score">{(d.score * 100).toFixed(0)}%</span>
+                      </div>
+                      {GALAXY_DESCRIPTIONS[d.label] && (
+                        <div className="bbox-expanded-desc">{GALAXY_DESCRIPTIONS[d.label]}</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <figcaption>
           <span title={selected.name}>{selected.name}</span>
@@ -90,33 +162,55 @@ export function GalaxyClassifier() {
 
       <div className="controls">
         <div className="input-controls">
-          <h2>Image</h2>
+          <p className="section-label">Mode</p>
+          <div className="segmented" role="group" aria-label="Mode">
+            {tasks.map(({ value, label }) => (
+              <button type="button" key={value} disabled={busy} aria-pressed={task === value}
+                onClick={() => changeTask(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="input-controls">
+          <p className="section-label">Image</p>
           <input type="file" ref={input} accept={IMAGE_TYPES.join(",")} hidden
             aria-label="Choose galaxy image" disabled={busy} onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
               if (file) selectFile(file);
             }} />
-          <button type="button" className="upload" disabled={busy} onClick={() => input.current?.click()}>
-            Upload image
-          </button>
-          <p className="hint">JPG, PNG or WebP · Up to 8 MB · Paste with Ctrl+V</p>
-          {task === "morphology" && <p className="hint">Best with centered Galaxy10-style telescope cutouts.</p>}
-          <h3>Examples</h3>
+          <div className="upload-row">
+            <button type="button" className="upload" disabled={busy} onClick={() => input.current?.click()}>
+              Upload image
+            </button>
+            <span className="hint" style={{ margin: 0 }}>Drop, or paste with Ctrl+V</span>
+          </div>
+          <p className="hint">
+            {task === "morphology"
+              ? "Best with centered Galaxy10-style cutouts (JPG, PNG, WebP)."
+              : "Detects and classifies up to 16 galaxies in a wide-field frame."}
+          </p>
           <div className="examples">
-            {examples[task].map((example) => (
+            {examples.morphology.map((example) => (
               <button type="button" key={example.name} disabled={busy}
-                aria-pressed={selected.image === example.image} onClick={() => select(example)}>
+                aria-pressed={!selected.file && selected.image === example.image} onClick={() => select(example)}>
                 {example.name}
               </button>
             ))}
           </div>
         </div>
 
-        <PredictionResult prediction={prediction} />
+        <PredictionResult
+          prediction={prediction}
+          imageSrc={selected.image}
+          activeId={activeId}
+          onHover={setActiveId}
+        />
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" type="button" onClick={predict} disabled={busy}>
-          {busy ? "Classifying…" : "Classify galaxy"}
+          {busy ? "Scanning…" : task === "field" ? "Scan field" : "Classify galaxy"}
         </button>
       </div>
     </section>

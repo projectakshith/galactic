@@ -18,18 +18,22 @@ class InvalidImage(ValueError):
     pass
 
 
-def image_batch(content: bytes, image_size: int) -> torch.Tensor:
+def load_rgb_image(content: bytes) -> Image.Image:
     try:
         with Image.open(BytesIO(content), formats=IMAGE_FORMATS) as image:
             if image.width * image.height > MAX_IMAGE_PIXELS:
                 raise InvalidImage("Use an image with at most 16 megapixels.")
             if getattr(image, "n_frames", 1) != 1:
                 raise InvalidImage("Use a single-frame image.")
-            rgb = ImageOps.exif_transpose(image).convert("RGB")
-            square = ImageOps.fit(rgb, (min(rgb.size),) * 2)
-            pixels = resize([np.asarray(square)], image_size)
+            return ImageOps.exif_transpose(image).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise InvalidImage("Choose a valid JPG, PNG, or WebP image.") from error
+
+
+def image_batch(content: bytes, image_size: int) -> torch.Tensor:
+    rgb = load_rgb_image(content)
+    square = ImageOps.fit(rgb, (min(rgb.size),) * 2)
+    pixels = resize([np.asarray(square)], image_size)
     return torch.from_numpy(pixels).float().div_(255)
 
 
