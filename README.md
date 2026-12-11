@@ -2,6 +2,11 @@
 
 A full-stack galaxy morphology classifier built around two custom **PyTorch Residual CNNs** trained from random initialization on **Galaxy10 DECaLS** telescope cutouts—paired with a **FastAPI** inference service and a **Next.js** web app.
 
+<img width="1878" height="791" alt="image" src="https://github.com/user-attachments/assets/33b165ce-51eb-4f2c-ab4e-697d73980730" />
+<img width="1869" height="576" alt="image" src="https://github.com/user-attachments/assets/a9ef832a-85ad-469e-a6d0-8fcb00b98a6a" />
+<img width="1909" height="906" alt="image" src="https://github.com/user-attachments/assets/e77e8a2f-439f-4912-9caf-425c900bdaa4" />
+
+
 ## What's Inside
 
 - **Single galaxy classification (`/classify`):** Ranks the top-3 morphological classes across all 10 Galaxy10 DECaLS categories (`Disturbed`, `Merging`, `Round smooth`, `In-between smooth`, `Cigar-shaped smooth`, `Barred spiral`, `Unbarred tight spiral`, `Unbarred loose spiral`, `Edge-on without bulge`, `Edge-on with bulge`).
