@@ -1,6 +1,6 @@
 # Galactic
 
-A full-stack galaxy morphology classifier built around two custom **PyTorch Residual CNNs** trained from random initialization on **Galaxy10 DECaLS** telescope cutouts—paired with a **FastAPI** inference service and a **Next.js** web app.
+A full-stack galaxy morphology classifier built around two custom **PyTorch Residual CNNs** trained from random initialization on **Galaxy10 DECaLS** telescope.
 
 <img width="1878" height="791" alt="image" src="https://github.com/user-attachments/assets/33b165ce-51eb-4f2c-ab4e-697d73980730" />
 <img width="1869" height="576" alt="image" src="https://github.com/user-attachments/assets/a9ef832a-85ad-469e-a6d0-8fcb00b98a6a" />
