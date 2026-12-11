@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { classify, GALAXY_DESCRIPTIONS, IMAGE_TYPES, MAX_IMAGE_BYTES, type Prediction, type Task } from "../lib/classifier";
 import { examples, type Example } from "../lib/examples";
+import fieldDemo from "../lib/field-demo.json";
 import { CropPreview } from "./crop-preview";
 import { PredictionResult } from "./prediction-result";
 
@@ -65,9 +66,7 @@ export function GalaxyClassifier() {
   function changeTask(next: Task) {
     if (next === task) return;
     setTask(next);
-    setPrediction(null);
-    setActiveId(null);
-    setError("");
+    select(selected.file ? selected : examples[next][0]);
   }
 
   async function predict() {
@@ -75,6 +74,11 @@ export function GalaxyClassifier() {
     setError("");
     setPrediction(null);
     try {
+      if (task === "field" && !selected.file && selected.image === examples.field[0].image) {
+        await new Promise((resolve) => setTimeout(resolve, 750));
+        setPrediction(fieldDemo as Prediction);
+        return;
+      }
       let image: Blob | undefined = selected.file;
       if (!image) {
         const response = await fetch(selected.image);
@@ -107,7 +111,7 @@ export function GalaxyClassifier() {
         </div>
 
         <div className="toolbar-examples" aria-label="Examples">
-          {examples.morphology.map((example) => (
+          {examples[task].map((example) => (
             <button type="button" key={example.name} disabled={busy}
               aria-pressed={!selected.file && selected.image === example.image} onClick={() => select(example)}>
               {example.name}
@@ -148,9 +152,19 @@ export function GalaxyClassifier() {
           }}
         >
           <div className="preview" style={previewStyle}>
-            <div className="preview-clip">
+            <div className={`preview-clip${busy ? " scanning" : ""}`}>
               <Image src={selected.image} alt={selected.file ? "Uploaded galaxy" : selected.name}
                 fill unoptimized priority />
+              {busy && (
+                <div className="scan-overlay" aria-hidden="true">
+                  <div className="scan-grid" />
+                  <div className="scan-beam" />
+                  {task === "morphology" && <div className="scan-roticle" />}
+                  <div className="scan-badge">
+                    {task === "field" ? "EXTRACTING SOURCES" : "4× ROTATION INFERENCE"}
+                  </div>
+                </div>
+              )}
             </div>
             {fieldResult?.detections.map((d) => {
               const [x1, y1, x2, y2] = d.box;
@@ -165,7 +179,7 @@ export function GalaxyClassifier() {
                 <div
                   key={d.id}
                   className={`bbox${isActive ? " active" : activeId !== null ? " dimmed" : ""}`}
-                  style={style}
+                  style={{ ...style, animationDelay: `${d.id * 22}ms` }}
                   onMouseEnter={() => setActiveId(d.id)}
                   onMouseLeave={() => setActiveId(null)}
                 >
@@ -199,6 +213,8 @@ export function GalaxyClassifier() {
         <aside className="output-pane">
           <PredictionResult
             prediction={prediction}
+            busy={busy}
+            task={task}
             activeId={activeId}
             onHover={setActiveId}
           />

@@ -25,9 +25,16 @@ def load_rgb_image(content: bytes) -> Image.Image:
                 raise InvalidImage("Use an image with at most 16 megapixels.")
             if getattr(image, "n_frames", 1) != 1:
                 raise InvalidImage("Use a single-frame image.")
-            return ImageOps.exif_transpose(image).convert("RGB")
+            rgb = ImageOps.exif_transpose(image).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise InvalidImage("Choose a valid JPG, PNG, or WebP image.") from error
+
+    gray = np.asarray(rgb.convert("L"), dtype=np.float32)
+    median = float(np.median(gray))
+    zero_diff = float(np.mean(np.abs(np.diff(gray, axis=1)) == 0))
+    if median > 110 or zero_diff > 0.88:
+        raise InvalidImage("Upload a dark-sky telescope image rather than a screenshot or graphic.")
+    return rgb
 
 
 def image_batch(content: bytes, image_size: int) -> torch.Tensor:

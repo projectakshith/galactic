@@ -1,45 +1,53 @@
+import Image from "next/image";
 import Link from "next/link";
 
 const stats = [
   { value: "86.3%", label: "Top-1 accuracy" },
   { value: "97.8%", label: "Top-3 accuracy" },
-  { value: "10 classes", label: "Galaxy10 DECaLS" },
-  { value: "1.22M", label: "Parameters from scratch" },
+  { value: "83.9%", label: "Macro F1" },
+  { value: "2,643", label: "Held-out cutouts" },
 ];
 
-const capabilities = [
+const gallery = [
   {
-    title: "Single cutout",
-    body: "Drop, upload, or paste a telescope image to rank its top three morphological classes.",
-    shape: "circle",
+    name: "Round smooth",
+    image: "/examples/galaxy10-2945.png",
+    caption: "Featureless elliptical profile with uniform radial light falloff.",
   },
   {
-    title: "Field scan",
-    body: "Detect up to 16 galaxies in a wide-field frame and hover any box to inspect it.",
-    shape: "square",
+    name: "Barred spiral",
+    image: "/examples/galaxy10-7944.png",
+    caption: "Luminous central stellar bar anchoring symmetric spiral arms.",
   },
   {
-    title: "Rotation averaged",
-    body: "Averages logits across four 90-degree views so galaxy orientation never skews results.",
-    shape: "triangle",
+    name: "Edge-on disk",
+    image: "/examples/galaxy10-14450.png",
+    caption: "Thin galactic plane viewed side-on without a prominent bulge.",
   },
   {
-    title: "Disjoint splits",
-    body: "Deduplicated and grouped by sky coordinates so overlapping cutouts never leak across sets.",
-    shape: "hex",
+    name: "Merging pair",
+    image: "/examples/ngc2623.jpg",
+    caption: "Interacting galaxies with extended tidal tails and disturbed cores.",
   },
-] as const;
+];
 
-function ShapeIcon({ shape }: { shape: (typeof capabilities)[number]["shape"] }) {
-  return (
-    <svg viewBox="0 0 80 80" className="cap-svg" aria-hidden="true">
-      {shape === "circle" && <circle cx="40" cy="40" r="24" />}
-      {shape === "square" && <rect x="18" y="18" width="44" height="44" />}
-      {shape === "triangle" && <polygon points="40,16 66,62 14,62" />}
-      {shape === "hex" && <polygon points="40,14 63,27 63,53 40,66 17,53 17,27" />}
-    </svg>
-  );
-}
+const pipeline = [
+  {
+    step: "01",
+    title: "Sky-grouped splits",
+    body: "Exact cutouts are deduplicated by SHA-256 and clustered by sky coordinates via DBSCAN so overlapping fields never leak across train and test.",
+  },
+  {
+    step: "02",
+    title: "4-view rotation averaging",
+    body: "Galaxy orientation is arbitrary. Inference averages logits across four 90-degree rotations for orientation-invariant predictions.",
+  },
+  {
+    step: "03",
+    title: "Wide-field scan",
+    body: "Thresholding and star-core filtering isolate individual galaxies inside deep-field frames, batch-classifying up to 16 targets at once.",
+  },
+];
 
 export default function Home() {
   return (
@@ -50,33 +58,62 @@ export default function Home() {
           <span>galactic</span>
         </Link>
         <nav className="nav-links" aria-label="Main">
-          <a href="#architecture">Architecture</a>
-          <a href="#metrics">Metrics</a>
+          <a href="#classes">Classes</a>
+          <a href="#metrics">Benchmarks</a>
+          <a href="#pipeline">Pipeline</a>
         </nav>
         <div className="nav-actions">
-          <Link href="/classify" className="nav-cta">Open classifier</Link>
+          <Link href="/classify" className="nav-cta">Launch classifier</Link>
         </div>
       </header>
 
       <main className="landing">
         <section className="landing-hero">
           <h1>
-            The cosmos is yours.
-            <span>Classify every galaxy.</span>
+            Galaxy morphology,
+            <span>from raw pixels.</span>
           </h1>
           <p className="landing-sub">
-            A compact residual CNN trained from scratch on Galaxy10 DECaLS telescope cutouts.
+            A 1.22M-parameter residual CNN trained from random initialization on Galaxy10 DECaLS telescope cutouts.
           </p>
           <div className="landing-cta-row">
-            <Link href="/classify" className="btn-white">Get started</Link>
+            <Link href="/classify" className="btn-white">Open classifier</Link>
+            <a href="#pipeline" className="btn-outline">How it works</a>
           </div>
-          <div className="horizon" aria-hidden="true" />
+          <div className="horizon" aria-hidden="true">
+            <svg viewBox="0 0 760 170" className="horizon-svg">
+              <defs>
+                <radialGradient id="crest-glow" cx="50%" cy="100%" r="65%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.16)" />
+                  <stop offset="55%" stopColor="rgba(255,255,255,0.04)" />
+                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                </radialGradient>
+                <linearGradient id="arc-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+                  <stop offset="50%" stopColor="rgba(255,255,255,0.45)" />
+                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                </linearGradient>
+              </defs>
+              <ellipse cx="380" cy="210" rx="360" ry="155" fill="url(#crest-glow)" />
+              <path d="M 40 168 Q 380 28 720 168" fill="none" stroke="url(#arc-stroke)" strokeWidth="1" />
+              <path d="M 110 168 Q 380 62 650 168" fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="1" strokeDasharray="3 6" />
+              <circle cx="190" cy="118" r="1.2" fill="rgba(255,255,255,0.55)" />
+              <circle cx="265" cy="92" r="1" fill="rgba(255,255,255,0.35)" />
+              <circle cx="330" cy="106" r="1.4" fill="rgba(255,255,255,0.7)" />
+              <circle cx="380" cy="96" r="1.8" fill="rgba(255,255,255,0.85)" />
+              <circle cx="435" cy="109" r="1.1" fill="rgba(255,255,255,0.45)" />
+              <circle cx="510" cy="94" r="1.3" fill="rgba(255,255,255,0.6)" />
+              <circle cx="585" cy="126" r="1" fill="rgba(255,255,255,0.3)" />
+              <circle cx="295" cy="142" r="1.1" fill="rgba(255,255,255,0.4)" />
+              <circle cx="465" cy="138" r="1.2" fill="rgba(255,255,255,0.45)" />
+            </svg>
+          </div>
         </section>
 
         <section id="metrics" className="stats-section">
           <p className="stats-caption">
-            <strong>2,643 held-out telescope cutouts.</strong>{" "}
-            <span>Evaluated with disjoint sky-coordinate splits.</span>
+            <strong>Evaluated on 2,643 held-out cutouts</strong>{" "}
+            <span>across 10 visual morphology classes.</span>
           </p>
           <div className="stats-grid">
             {stats.map((s) => (
@@ -88,22 +125,34 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="architecture" className="features-section">
+        <section id="classes" className="features-section">
           <h2>
-            Everything in one model.
-            <span>Nothing in between.</span>
+            Ten visual classes.
+            <span>One compact network.</span>
           </h2>
           <p className="features-sub">
-            Upload a single galaxy cutout or scan an entire deep-field frame, all in your browser.
+            Trained on 96×96 optical cutouts from the DESI Legacy Imaging Surveys—no pretrained ImageNet backbone.
           </p>
           <div className="cap-grid">
-            {capabilities.map((c) => (
-              <div className="cap-card" key={c.title}>
-                <div className="cap-visual">
-                  <ShapeIcon shape={c.shape} />
+            {gallery.map((item) => (
+              <Link href="/classify" className="cap-card" key={item.name}>
+                <div className="cap-thumb">
+                  <Image src={item.image} alt={item.name} fill unoptimized />
                 </div>
-                <h3>{c.title}</h3>
-                <p>{c.body}</p>
+                <h3>{item.name}</h3>
+                <p>{item.caption}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section id="pipeline" className="pipeline-section">
+          <div className="pipeline-grid">
+            {pipeline.map((p) => (
+              <div className="pipeline-cell" key={p.step}>
+                <span className="pipeline-step">{p.step}</span>
+                <h3>{p.title}</h3>
+                <p>{p.body}</p>
               </div>
             ))}
           </div>

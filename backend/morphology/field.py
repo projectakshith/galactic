@@ -55,11 +55,11 @@ def _extract_candidates(rgb: np.ndarray, max_detections: int) -> list[tuple[np.n
         ys, xs = sl
         y1, y2, x1, x2 = ys.start, ys.stop, xs.start, xs.stop
         bw, bh = x2 - x1, y2 - y1
-        if min(bw, bh) < 12 or max(bw, bh) < 16:
+        if min(bw, bh) < 24 or max(bw, bh) < 28:
             continue
         region = labels[sl] == idx
         area = int(region.sum())
-        if area < 120:
+        if area < 360:
             continue
         patch = gray[sl]
         excess = np.maximum(patch - bg_median, 0.0)
@@ -102,18 +102,23 @@ class FieldScanner:
         probs = rotation_average(self.classifier.model, batch).softmax(dim=1)
 
         detections = []
-        for idx, ((_, box), prob_row) in enumerate(zip(candidates, probs), start=1):
+        for (_, box), prob_row in zip(candidates, probs):
             scores, indices = prob_row.topk(3)
             matches = [
                 {"label": MORPHOLOGY_CLASSES[i], "score": float(s)}
                 for i, s in zip(indices.tolist(), scores.tolist())
             ]
             detections.append({
-                "id": idx,
                 "box": list(box),
                 "label": matches[0]["label"],
                 "score": matches[0]["score"],
                 "matches": matches,
             })
 
-        return {"width": width, "height": height, "detections": detections}
+        detections.sort(key=lambda d: d["score"], reverse=True)
+        top_detections = [
+            {"id": idx, **det}
+            for idx, det in enumerate(detections[:max_detections], start=1)
+        ]
+
+        return {"width": width, "height": height, "detections": top_detections}
