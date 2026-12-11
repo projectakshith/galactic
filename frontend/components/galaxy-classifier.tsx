@@ -7,15 +7,11 @@ import { examples, type Example } from "../lib/examples";
 import { PredictionResult } from "./prediction-result";
 
 type Selection = Pick<Example, "name" | "image"> & { credit?: Example["credit"]; file?: File };
-const tasks = [
-  { value: "merger", label: "Merger check" },
-  { value: "morphology", label: "Galaxy type" },
-] as const;
+const task: Task = "morphology";
 
 export function GalaxyClassifier() {
   const input = useRef<HTMLInputElement>(null);
-  const [selected, setSelected] = useState<Selection>(examples.merger[0]);
-  const [task, setTask] = useState<Task>("merger");
+  const [selected, setSelected] = useState<Selection>(examples.morphology[0]);
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,6 +19,26 @@ export function GalaxyClassifier() {
   useEffect(() => {
     if (selected.file) return () => URL.revokeObjectURL(selected.image);
   }, [selected]);
+
+  useEffect(() => {
+    function onPaste(event: ClipboardEvent) {
+      if (busy) return;
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            event.preventDefault();
+            selectFile(file);
+            return;
+          }
+        }
+      }
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [busy]);
 
   function select(selection: Selection) {
     setSelected(selection);
@@ -35,13 +51,7 @@ export function GalaxyClassifier() {
       setError("Choose a JPG, PNG, or WebP image up to 8 MB.");
       return;
     }
-    select({ name: file.name, image: URL.createObjectURL(file), file });
-  }
-
-  function changeTask(next: Task) {
-    if (next === task) return;
-    setTask(next);
-    select(selected.file ? selected : examples[next][0]);
+    select({ name: file.name || "Pasted image", image: URL.createObjectURL(file), file });
   }
 
   async function predict() {
@@ -80,15 +90,6 @@ export function GalaxyClassifier() {
 
       <div className="controls">
         <div className="input-controls">
-          <h2>Classifier</h2>
-          <div className="examples classifiers" role="group" aria-label="Classifier">
-            {tasks.map(({ value, label }) => (
-              <button type="button" key={value} disabled={busy} aria-pressed={task === value}
-                onClick={() => changeTask(value)}>
-                {label}
-              </button>
-            ))}
-          </div>
           <h2>Image</h2>
           <input type="file" ref={input} accept={IMAGE_TYPES.join(",")} hidden
             aria-label="Choose galaxy image" disabled={busy} onChange={(event) => {
@@ -99,7 +100,7 @@ export function GalaxyClassifier() {
           <button type="button" className="upload" disabled={busy} onClick={() => input.current?.click()}>
             Upload image
           </button>
-          <p className="hint">JPG, PNG or WebP · Up to 8 MB</p>
+          <p className="hint">JPG, PNG or WebP · Up to 8 MB · Paste with Ctrl+V</p>
           {task === "morphology" && <p className="hint">Best with centered Galaxy10-style telescope cutouts.</p>}
           <h3>Examples</h3>
           <div className="examples">
